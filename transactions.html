@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Транзакции — FinTrack</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="transactions">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a href="index.html" class="brand">
+                <span class="brand-icon">₽</span>
+                <span>FinTrack</span>
+            </a>
+
+            <nav class="app-nav" aria-label="Основная навигация">
+                <a href="index.html" class="nav-link">
+                    <span class="nav-icon">⊞</span>
+                    <span>Главная</span>
+                </a>
+                <a href="transactions.html" class="nav-link active" aria-current="page">
+                    <span class="nav-icon">▤</span>
+                    <span>Транзакции</span>
+                </a>
+                <a href="analytics.html" class="nav-link">
+                    <span class="nav-icon">◔</span>
+                    <span>Аналитика</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                Локальный учёт финансов.<br>Данные сохраняются в браузере.
+            </div>
+        </aside>
+
+        <div class="workspace">
+            <header class="topbar">
+                <div class="topbar-search">
+                    <span class="topbar-search-icon">🔍</span>
+                    <input type="search" id="topbar-search" placeholder="Поиск операций..." aria-label="Поиск операций">
+                </div>
+                <div class="topbar-actions">
+                    <a href="analytics.html" class="icon-pill-btn" title="Аналитика" aria-label="Перейти к аналитике">🔔</a>
+                    <div class="profile-pill">
+                        <div class="profile-avatar">ЛФ</div>
+                        <div class="profile-meta">
+                            <span class="profile-name">Личный кабинет</span>
+                            <span class="profile-role">Финансы</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content-area">
+                <div class="page-header">
+                    <h1 class="page-title">Транзакции</h1>
+                    <div class="date-pill" id="current-date-pill">📅 Сегодня</div>
+                </div>
+
+                <div id="storage-warning" class="storage-warning" role="alert" hidden>
+                    Внимание: localStorage недоступен. Данные не будут сохранены после перезагрузки страницы.
+                </div>
+
+                <section class="card" aria-labelledby="filters-heading">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-accent"></span>
+                            <h2 class="card-title" id="filters-heading">Фильтры и поиск</h2>
+                        </div>
+                    </div>
+
+                    <form id="filters-form" class="filters-grid">
+                        <div class="form-group">
+                            <label for="filter-type">Тип операции</label>
+                            <select id="filter-type">
+                                <option value="all">Все типы</option>
+                                <option value="expense">Расходы</option>
+                                <option value="income">Доходы</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="filter-category">Категория</label>
+                            <select id="filter-category">
+                                <option value="all">Все категории</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="filter-date-from">Дата с</label>
+                            <input type="date" id="filter-date-from">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="filter-date-to">Дата по</label>
+                            <input type="date" id="filter-date-to">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="filter-search">Поиск по комментарию</label>
+                            <input type="text" id="filter-search" placeholder="Например: Пятерочка">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="filter-sort">Сортировка</label>
+                            <select id="filter-sort">
+                                <option value="date-desc">Сначала новые</option>
+                                <option value="date-asc">Сначала старые</option>
+                                <option value="amount-desc">Сумма по убыванию</option>
+                                <option value="amount-asc">Сумма по возрастанию</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <button type="button" id="reset-filters" class="btn-secondary">Сбросить фильтры</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="card" aria-labelledby="transactions-heading">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-accent"></span>
+                            <h2 class="card-title" id="transactions-heading">Все транзакции</h2>
+                        </div>
+                        <a href="index.html" class="pill-action">+ Добавить транзакцию</a>
+                    </div>
+                    <div id="filter-summary" class="filter-summary" aria-live="polite"></div>
+                    <div id="transactions-list" class="transactions-list" aria-live="polite"></div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

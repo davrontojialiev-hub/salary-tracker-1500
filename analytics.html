@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аналитика — FinTrack</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="analytics">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a href="index.html" class="brand">
+                <span class="brand-icon">₽</span>
+                <span>FinTrack</span>
+            </a>
+
+            <nav class="app-nav" aria-label="Основная навигация">
+                <a href="index.html" class="nav-link">
+                    <span class="nav-icon">⊞</span>
+                    <span>Главная</span>
+                </a>
+                <a href="transactions.html" class="nav-link">
+                    <span class="nav-icon">▤</span>
+                    <span>Транзакции</span>
+                </a>
+                <a href="analytics.html" class="nav-link active" aria-current="page">
+                    <span class="nav-icon">◔</span>
+                    <span>Аналитика</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                Локальный учёт финансов.<br>Данные сохраняются в браузере.
+            </div>
+        </aside>
+
+        <div class="workspace">
+            <header class="topbar">
+                <div class="topbar-search">
+                    <span class="topbar-search-icon">🔍</span>
+                    <input type="search" id="topbar-search" placeholder="Поиск операций..." aria-label="Поиск операций">
+                </div>
+                <div class="topbar-actions">
+                    <a href="transactions.html" class="icon-pill-btn" title="Транзакции" aria-label="Перейти к транзакциям">🔔</a>
+                    <div class="profile-pill">
+                        <div class="profile-avatar">ЛФ</div>
+                        <div class="profile-meta">
+                            <span class="profile-name">Личный кабинет</span>
+                            <span class="profile-role">Финансы</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content-area">
+                <div class="page-header">
+                    <h1 class="page-title">Аналитика</h1>
+                    <select id="analytics-period" class="analytics-period-select" aria-label="Период аналитики">
+                        <option value="all">📅 За всё время</option>
+                        <option value="current-month">📅 Текущий месяц</option>
+                        <option value="last-month">📅 Прошлый месяц</option>
+                        <option value="last-30-days">📅 Последние 30 дней</option>
+                    </select>
+                </div>
+
+                <div id="storage-warning" class="storage-warning" role="alert" hidden>
+                    Внимание: localStorage недоступен. Данные не будут сохранены после перезагрузки страницы.
+                </div>
+
+                <section class="card" aria-label="Ключевые показатели">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-accent"></span>
+                            <h2 class="card-title">Ключевые показатели</h2>
+                        </div>
+                        <a href="transactions.html" class="pill-action">Транзакции →</a>
+                    </div>
+
+                    <div class="analytics-kpi-grid">
+                        <div class="stat-card stat-card--balance">
+                            <div class="stat-label">Чистый баланс</div>
+                            <div class="stat-amount" id="kpi-balance">0 ₽</div>
+                            <div class="stat-label" id="kpi-count" style="margin-top: 6px;">Операций: 0</div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,30 Q45,14 90,22 T160,12 T200,18 L200,40 L0,40 Z" fill="rgba(139,92,246,0.18)"/>
+                            </svg>
+                        </div>
+
+                        <div class="stat-card stat-card--income">
+                            <div class="stat-label">Доходы</div>
+                            <div class="stat-amount" id="kpi-income">0 ₽</div>
+                            <div class="stat-label" id="kpi-avg-income" style="margin-top: 6px;">Средний: 0 ₽</div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,28 Q40,22 85,14 T155,18 T200,10 L200,40 L0,40 Z" fill="rgba(14,165,233,0.18)"/>
+                            </svg>
+                        </div>
+
+                        <div class="stat-card stat-card--expense">
+                            <div class="stat-label">Расходы</div>
+                            <div class="stat-amount" id="kpi-expense">0 ₽</div>
+                            <div class="stat-label" id="kpi-avg-expense" style="margin-top: 6px;">Средний: 0 ₽</div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,24 Q50,12 95,24 T160,14 T200,20 L200,40 L0,40 Z" fill="rgba(34,197,94,0.18)"/>
+                            </svg>
+                        </div>
+
+                        <div class="stat-card stat-card--balance">
+                            <div class="stat-label">Норма сбережений</div>
+                            <div class="stat-amount" id="kpi-savings-rate">0%</div>
+                            <div class="stat-label" style="margin-top: 6px;">Доля от доходов</div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,26 Q40,20 90,14 T160,20 T200,12 L200,40 L0,40 Z" fill="rgba(139,92,246,0.18)"/>
+                            </svg>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="analytics-grid" aria-label="Детальная аналитика">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <span class="card-accent"></span>
+                                <h2 class="card-title">Расходы по категориям</h2>
+                            </div>
+                        </div>
+                        <div id="expense-breakdown" class="breakdown-list"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <span class="card-accent"></span>
+                                <h2 class="card-title">Доходы по категориям</h2>
+                            </div>
+                        </div>
+                        <div id="income-breakdown" class="breakdown-list"></div>
+                    </div>
+
+                    <div class="card analytics-card--full">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <span class="card-accent"></span>
+                                <h2 class="card-title">Динамика по месяцам</h2>
+                            </div>
+                        </div>
+                        <div id="monthly-dynamics" class="monthly-list"></div>
+                        <div class="chart-legend">
+                            <span class="legend-item"><span class="legend-swatch income"></span>Доходы</span>
+                            <span class="legend-item"><span class="legend-swatch expense"></span>Расходы</span>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

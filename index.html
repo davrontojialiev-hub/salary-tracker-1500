@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Главная — FinTrack</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="home">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a href="index.html" class="brand">
+                <span class="brand-icon">₽</span>
+                <span>FinTrack</span>
+            </a>
+
+            <nav class="app-nav" aria-label="Основная навигация">
+                <a href="index.html" class="nav-link active" aria-current="page">
+                    <span class="nav-icon">⊞</span>
+                    <span>Главная</span>
+                </a>
+                <a href="transactions.html" class="nav-link">
+                    <span class="nav-icon">▤</span>
+                    <span>Транзакции</span>
+                </a>
+                <a href="analytics.html" class="nav-link">
+                    <span class="nav-icon">◔</span>
+                    <span>Аналитика</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                Локальный учёт финансов.<br>Данные сохраняются в браузере.
+            </div>
+        </aside>
+
+        <div class="workspace">
+            <header class="topbar">
+                <div class="topbar-search">
+                    <span class="topbar-search-icon">🔍</span>
+                    <input type="search" id="topbar-search" placeholder="Поиск операций..." aria-label="Поиск операций">
+                </div>
+                <div class="topbar-actions">
+                    <a href="analytics.html" class="icon-pill-btn" title="Аналитика" aria-label="Перейти к аналитике">🔔</a>
+                    <div class="profile-pill">
+                        <div class="profile-avatar">ЛФ</div>
+                        <div class="profile-meta">
+                            <span class="profile-name">Личный кабинет</span>
+                            <span class="profile-role">Финансы</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content-area">
+                <div class="page-header">
+                    <h1 class="page-title">Главная</h1>
+                    <div class="date-pill" id="current-date-pill">📅 Сегодня</div>
+                </div>
+
+                <div id="storage-warning" class="storage-warning" role="alert" hidden>
+                    Внимание: localStorage недоступен. Данные не будут сохранены после перезагрузки страницы.
+                </div>
+
+                <section class="card" aria-label="Финансовая сводка">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-accent"></span>
+                            <h2 class="card-title">Финансовая активность</h2>
+                        </div>
+                        <a href="analytics.html" class="pill-action">Аналитика ▾</a>
+                    </div>
+
+                    <div class="summary-grid">
+                        <div class="stat-card stat-card--balance">
+                            <div class="stat-card-top">
+                                <span class="stat-icon-badge">💼</span>
+                            </div>
+                            <div class="stat-label">Баланс</div>
+                            <div class="stat-value-row">
+                                <span class="stat-amount" id="total-balance" aria-live="polite">0 ₽</span>
+                                <span class="stat-badge stat-badge--balance">Итого</span>
+                            </div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,32 Q35,18 70,26 T140,14 T200,20 L200,40 L0,40 Z" fill="rgba(139,92,246,0.18)"/>
+                                <path d="M0,32 Q35,18 70,26 T140,14 T200,20" fill="none" stroke="rgba(124,58,237,0.45)" stroke-width="2"/>
+                            </svg>
+                        </div>
+
+                        <div class="stat-card stat-card--income">
+                            <div class="stat-card-top">
+                                <span class="stat-icon-badge">↗</span>
+                            </div>
+                            <div class="stat-label">Доходы</div>
+                            <div class="stat-value-row">
+                                <span class="stat-amount" id="total-income" aria-live="polite">0 ₽</span>
+                                <span class="stat-badge stat-badge--income">+ Приход</span>
+                            </div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,30 Q40,28 80,16 T150,20 T200,10 L200,40 L0,40 Z" fill="rgba(14,165,233,0.18)"/>
+                                <path d="M0,30 Q40,28 80,16 T150,20 T200,10" fill="none" stroke="rgba(2,132,199,0.45)" stroke-width="2"/>
+                            </svg>
+                        </div>
+
+                        <div class="stat-card stat-card--expense">
+                            <div class="stat-card-top">
+                                <span class="stat-icon-badge">↘</span>
+                            </div>
+                            <div class="stat-label">Расходы</div>
+                            <div class="stat-value-row">
+                                <span class="stat-amount" id="total-expense" aria-live="polite">0 ₽</span>
+                                <span class="stat-badge stat-badge--expense">− Трата</span>
+                            </div>
+                            <svg class="stat-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0,26 Q45,12 90,24 T155,16 T200,22 L200,40 L0,40 Z" fill="rgba(34,197,94,0.18)"/>
+                                <path d="M0,26 Q45,12 90,24 T155,16 T200,22" fill="none" stroke="rgba(22,163,74,0.45)" stroke-width="2"/>
+                            </svg>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="dashboard-grid">
+                    <section class="card" aria-labelledby="form-heading">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <span class="card-accent"></span>
+                                <h2 class="card-title" id="form-heading">Добавить транзакцию</h2>
+                            </div>
+                        </div>
+
+                        <form id="transaction-form">
+                            <div class="form-group">
+                                <label for="transaction-type">Тип операции</label>
+                                <select id="transaction-type" required autofocus>
+                                    <option value="expense">Расход</option>
+                                    <option value="income">Доход</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="transaction-amount">Сумма (₽)</label>
+                                <input type="number" id="transaction-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="transaction-category">Категория</label>
+                                <select id="transaction-category" required></select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="transaction-date">Дата</label>
+                                <input type="date" id="transaction-date" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="transaction-comment">Комментарий (необязательно)</label>
+                                <input type="text" id="transaction-comment" placeholder="Описание транзакции" maxlength="200">
+                            </div>
+
+                            <button type="submit" class="btn-submit">Добавить</button>
+                        </form>
+                    </section>
+
+                    <section class="card" aria-labelledby="history-heading">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <span class="card-accent"></span>
+                                <h2 class="card-title" id="history-heading">Последние операции</h2>
+                            </div>
+                            <a href="transactions.html" class="pill-action">Все транзакции →</a>
+                        </div>
+                        <div id="transactions-list" class="transactions-list" aria-live="polite"></div>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
