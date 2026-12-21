@@ -45,16 +45,18 @@ function parseCookies(cookieHeader) {
 
 function setSessionCookie(res, token) {
     const maxAge = SESSION_TTL_DAYS * 24 * 60 * 60;
+    const secureFlag = process.env.VERCEL ? '; Secure' : '';
     res.setHeader(
         'Set-Cookie',
-        `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax`
+        `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureFlag}`
     );
 }
 
 function clearSessionCookie(res) {
+    const secureFlag = process.env.VERCEL ? '; Secure' : '';
     res.setHeader(
         'Set-Cookie',
-        `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`
+        `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`
     );
 }
 
@@ -371,10 +373,21 @@ app.delete('/api/transactions/:id', requireAuth, async (req, res) => {
 });
 
 let server;
+let initPromise = null;
+
+function ensureInitialized() {
+    if (!initPromise) {
+        initPromise = initDatabase().catch(err => {
+            initPromise = null;
+            throw err;
+        });
+    }
+    return initPromise;
+}
 
 async function startServer() {
     try {
-        await initDatabase();
+        await ensureInitialized();
         server = app.listen(PORT, () => {
             const dbMode = isTurso ? 'Turso (libSQL)' : 'Local SQLite (data/finance.db)';
             console.log(`FinTrack server running at http://localhost:${PORT} [${dbMode}]`);
@@ -397,7 +410,10 @@ function shutdown() {
     }
 }
 
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+if (require.main === module) {
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    startServer();
+}
 
-startServer();
+module.exports = { app, ensureInitialized };
