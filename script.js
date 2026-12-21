@@ -20,96 +20,100 @@ const INCOME_CATEGORIES = [
     { value: 'other_income', label: '📦 Другое' }
 ];
 
-const STORAGE_KEY = 'finance_tracker_transactions';
+const API_URL = '/api/transactions';
 const RECENT_TRANSACTIONS_LIMIT = 5;
 
 // Глобальное состояние приложения
 const state = {
+    user: null,
     transactions: [],
     totalIncome: 0,
     totalExpense: 0,
-    balance: 0,
-    storageAvailable: true
+    balance: 0
 };
 
 // Кэш общих DOM-элементов
 const dom = {};
 
-function showStorageWarning() {
+function showApiWarning(message) {
     if (dom.storageWarning) {
+        dom.storageWarning.textContent = message;
         dom.storageWarning.hidden = false;
     }
 }
 
-function isValidTransaction(item) {
-    return (
-        item &&
-        typeof item === 'object' &&
-        typeof item.id === 'string' &&
-        (item.type === 'income' || item.type === 'expense') &&
-        typeof item.amount === 'number' &&
-        Number.isFinite(item.amount) &&
-        item.amount > 0 &&
-        typeof item.category === 'string' &&
-        item.category.length > 0 &&
-        typeof item.date === 'string' &&
-        item.date.length > 0
-    );
-}
-
-function saveToLocalStorage() {
-    if (!state.storageAvailable) return;
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions));
-    } catch (error) {
-        state.storageAvailable = false;
-        showStorageWarning();
-        console.warn('Не удалось сохранить данные в localStorage:', error);
+function hideApiWarning() {
+    if (dom.storageWarning) {
+        dom.storageWarning.hidden = true;
     }
 }
 
-function loadFromLocalStorage() {
+async function fetchCurrentUser() {
     try {
-        const testKey = '__finance_tracker_test__';
-        localStorage.setItem(testKey, '1');
-        localStorage.removeItem(testKey);
-    } catch (error) {
-        state.storageAvailable = false;
-        showStorageWarning();
-        console.warn('localStorage недоступен:', error);
-        return;
+        const response = await fetch('/api/auth/me');
+        if (!response.ok) return null;
+        const data = await response.json();
+        return data.user || null;
+    } catch (_) {
+        return null;
     }
+}
 
+function getInitials(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function renderUserProfile(user) {
+    const avatarEl = document.getElementById('profile-avatar');
+    const nameEl = document.getElementById('profile-name');
+    const emailEl = document.getElementById('profile-email');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    if (avatarEl) avatarEl.textContent = getInitials(user.name);
+    if (nameEl) nameEl.textContent = user.name;
+    if (emailEl) emailEl.textContent = user.email;
+
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+            window.location.replace('login.html');
+        });
+    }
+}
+
+async function loadTransactions() {
     try {
-        const data = localStorage.getItem(STORAGE_KEY);
-        if (!data) return;
-
-        const parsed = JSON.parse(data);
-        if (!Array.isArray(parsed)) {
-            throw new Error('Некорректный формат данных в localStorage');
+        const response = await fetch(API_URL);
+        if (response.status === 401) {
+            window.location.replace('login.html');
+            return;
         }
-
-        state.transactions = parsed.filter(isValidTransaction);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        state.transactions = Array.isArray(data.transactions) ? data.transactions : [];
         calculateTotals();
+        hideApiWarning();
     } catch (error) {
-        console.warn('Данные в localStorage повреждены и будут очищены:', error);
+        console.error('Ошибка загрузки транзакций с сервера:', error);
+        showApiWarning('Не удалось подключиться к серверу. Запустите Node.js-сервер (npm start).');
         state.transactions = [];
-        try {
-            localStorage.removeItem(STORAGE_KEY);
-        } catch (_) {
-            // Игнорируем ошибку очистки
-        }
+        calculateTotals();
     }
 }
 
 function calculateTotals() {
     state.totalIncome = state.transactions
         .filter(t => t.type === 'income')
-        .reduce((sum, t) => sum + t.amount, 0);
+        .reduce((sum, t) => sum + Number(t.amount), 0);
 
     state.totalExpense = state.transactions
         .filter(t => t.type === 'expense')
-        .reduce((sum, t) => sum + t.amount, 0);
+        .reduce((sum, t) => sum + Number(t.amount), 0);
 
     state.balance = state.totalIncome - state.totalExpense;
 }
@@ -159,11 +163,15 @@ function getCategoryLabel(type, categoryValue) {
     return category ? category.label : escapeHtml(categoryValue);
 }
 
+function compareIdsDesc(a, b) {
+    return String(b.id).localeCompare(String(a.id));
+}
+
 function sortByDateDesc(transactions) {
     return [...transactions].sort((a, b) => {
         const dateDiff = parseLocalDate(b.date) - parseLocalDate(a.date);
         if (dateDiff !== 0) return dateDiff;
-        return Number(b.id) - Number(a.id);
+        return compareIdsDesc(a, b);
     });
 }
 
@@ -198,14 +206,25 @@ function renderTransactionItems(container, transactions, emptyMessage) {
     }).join('');
 }
 
-function deleteTransaction(id, onAfterDelete) {
-    if (confirm('Вы уверены, что хотите удалить эту транзакцию?')) {
+async function deleteTransaction(id, onAfterDelete) {
+    if (!confirm('Вы уверены, что хотите удалить эту транзакцию?')) return;
+
+    try {
+        const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
         state.transactions = state.transactions.filter(t => t.id !== id);
         calculateTotals();
-        saveToLocalStorage();
+        hideApiWarning();
         if (typeof onAfterDelete === 'function') {
             onAfterDelete();
         }
+    } catch (error) {
+        console.error('Ошибка при удалении транзакции:', error);
+        showApiWarning('Не удалось удалить транзакцию на сервере.');
     }
 }
 
@@ -243,27 +262,42 @@ function initHomePage() {
         renderTransactionItems(dom.transactionsList, recent, 'Нет транзакций. Добавьте первую!');
     }
 
-    function addTransaction(transactionData) {
+    async function addTransaction(transactionData) {
         const amount = parseFloat(transactionData.amount);
         if (!Number.isFinite(amount) || amount <= 0 || !transactionData.date || !transactionData.category) {
             return false;
         }
 
-        const transaction = {
-            id: Date.now().toString(),
-            type: transactionData.type === 'income' ? 'income' : 'expense',
-            amount,
-            category: transactionData.category,
-            date: transactionData.date,
-            comment: (transactionData.comment || '').trim()
-        };
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: transactionData.type === 'income' ? 'income' : 'expense',
+                    amount,
+                    category: transactionData.category,
+                    date: transactionData.date,
+                    comment: (transactionData.comment || '').trim()
+                })
+            });
 
-        state.transactions.push(transaction);
-        calculateTotals();
-        saveToLocalStorage();
-        updateSummary();
-        renderHomeTransactions();
-        return true;
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.error || `HTTP ${response.status}`);
+            }
+
+            const created = await response.json();
+            state.transactions.push(created);
+            calculateTotals();
+            hideApiWarning();
+            updateSummary();
+            renderHomeTransactions();
+            return true;
+        } catch (error) {
+            console.error('Ошибка при добавлении транзакции:', error);
+            showApiWarning(`Не удалось сохранить транзакцию: ${error.message}`);
+            return false;
+        }
     }
 
     dom.dateInput.value = getTodayDateString();
@@ -274,7 +308,7 @@ function initHomePage() {
 
     dom.typeSelect.addEventListener('change', updateCategoryOptions);
 
-    dom.form.addEventListener('submit', (e) => {
+    dom.form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const transactionData = {
             type: dom.typeSelect.value,
@@ -284,7 +318,7 @@ function initHomePage() {
             comment: dom.commentInput.value
         };
 
-        if (addTransaction(transactionData)) {
+        if (await addTransaction(transactionData)) {
             dom.form.reset();
             dom.dateInput.value = getTodayDateString();
             updateCategoryOptions();
@@ -364,20 +398,19 @@ function initTransactionsPage() {
         return filtered.sort((a, b) => {
             if (sort === 'date-asc') {
                 const diff = parseLocalDate(a.date) - parseLocalDate(b.date);
-                return diff !== 0 ? diff : Number(a.id) - Number(b.id);
+                return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
             }
             if (sort === 'amount-desc') return b.amount - a.amount;
             if (sort === 'amount-asc') return a.amount - b.amount;
-            // По умолчанию: date-desc
             const diff = parseLocalDate(b.date) - parseLocalDate(a.date);
-            return diff !== 0 ? diff : Number(b.id) - Number(a.id);
+            return diff !== 0 ? diff : compareIdsDesc(a, b);
         });
     }
 
     function renderFilteredView() {
         const filtered = getFilteredTransactions();
-        const incomeSum = filtered.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-        const expenseSum = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+        const incomeSum = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+        const expenseSum = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
         const netSum = incomeSum - expenseSum;
 
         dom.filterSummary.innerHTML = `
@@ -393,7 +426,6 @@ function initTransactionsPage() {
         renderTransactionItems(dom.transactionsList, filtered, emptyMsg);
     }
 
-    // Чтение ?search=... из URL (при переходе из верхней строки поиска)
     const urlParams = new URLSearchParams(window.location.search);
     const initialSearch = urlParams.get('search');
     if (initialSearch) {
@@ -494,11 +526,11 @@ function initAnalyticsPage() {
             return;
         }
 
-        const total = items.reduce((sum, t) => sum + t.amount, 0);
+        const total = items.reduce((sum, t) => sum + Number(t.amount), 0);
         const byCategory = new Map();
 
         items.forEach(t => {
-            byCategory.set(t.category, (byCategory.get(t.category) || 0) + t.amount);
+            byCategory.set(t.category, (byCategory.get(t.category) || 0) + Number(t.amount));
         });
 
         const sorted = Array.from(byCategory.entries()).sort((a, b) => b[1] - a[1]);
@@ -541,8 +573,8 @@ function initAnalyticsPage() {
                 byMonth.set(key, { income: 0, expense: 0, dateObj: new Date(d.getFullYear(), d.getMonth(), 1) });
             }
             const entry = byMonth.get(key);
-            if (t.type === 'income') entry.income += t.amount;
-            else entry.expense += t.amount;
+            if (t.type === 'income') entry.income += Number(t.amount);
+            else entry.expense += Number(t.amount);
         });
 
         const sortedMonths = Array.from(byMonth.entries()).sort((a, b) => b[0].localeCompare(a[0]));
@@ -578,8 +610,8 @@ function initAnalyticsPage() {
         const incomes = filtered.filter(t => t.type === 'income');
         const expenses = filtered.filter(t => t.type === 'expense');
 
-        const totalIncome = incomes.reduce((s, t) => s + t.amount, 0);
-        const totalExpense = expenses.reduce((s, t) => s + t.amount, 0);
+        const totalIncome = incomes.reduce((s, t) => s + Number(t.amount), 0);
+        const totalExpense = expenses.reduce((s, t) => s + Number(t.amount), 0);
         const balance = totalIncome - totalExpense;
         const avgIncome = incomes.length > 0 ? totalIncome / incomes.length : 0;
         const avgExpense = expenses.length > 0 ? totalExpense / expenses.length : 0;
@@ -603,9 +635,112 @@ function initAnalyticsPage() {
 }
 
 // ==========================================
+// Страница авторизации (login.html)
+// ==========================================
+function initAuthPage() {
+    const tabs = document.querySelectorAll('.auth-tab');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
+    const errorBox = document.getElementById('auth-error');
+
+    function showAuthError(msg) {
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+    }
+
+    function hideAuthError() {
+        errorBox.hidden = true;
+    }
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const target = tab.dataset.tab;
+            tabs.forEach(t => {
+                const active = t.dataset.tab === target;
+                t.classList.toggle('active', active);
+                t.setAttribute('aria-selected', String(active));
+            });
+            loginForm.hidden = target !== 'login';
+            registerForm.hidden = target !== 'register';
+            hideAuthError();
+        });
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideAuthError();
+
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+
+        try {
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showAuthError(data.error || 'Не удалось выполнить вход');
+                return;
+            }
+            window.location.replace('index.html');
+        } catch (_) {
+            showAuthError('Ошибка соединения с сервером');
+        }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideAuthError();
+
+        const name = document.getElementById('register-name').value.trim();
+        const email = document.getElementById('register-email').value.trim();
+        const password = document.getElementById('register-password').value;
+
+        try {
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showAuthError(data.error || 'Не удалось зарегистрироваться');
+                return;
+            }
+            window.location.replace('index.html');
+        } catch (_) {
+            showAuthError('Ошибка соединения с сервером');
+        }
+    });
+}
+
+// ==========================================
 // Инициализация приложения
 // ==========================================
-function initApp() {
+async function initApp() {
+    const page = document.body.dataset.page || 'home';
+
+    if (page === 'auth') {
+        const existingUser = await fetchCurrentUser();
+        if (existingUser) {
+            window.location.replace('index.html');
+            return;
+        }
+        initAuthPage();
+        return;
+    }
+
+    const user = await fetchCurrentUser();
+    if (!user) {
+        window.location.replace('login.html');
+        return;
+    }
+
+    state.user = user;
+    renderUserProfile(user);
+
     dom.storageWarning = document.getElementById('storage-warning');
     dom.topbarSearch = document.getElementById('topbar-search');
     dom.currentDatePill = document.getElementById('current-date-pill');
@@ -619,9 +754,8 @@ function initApp() {
         dom.currentDatePill.textContent = `📅 ${formattedToday}`;
     }
 
-    loadFromLocalStorage();
+    await loadTransactions();
 
-    const page = document.body.dataset.page || 'home';
     if (dom.topbarSearch && page !== 'transactions') {
         dom.topbarSearch.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
