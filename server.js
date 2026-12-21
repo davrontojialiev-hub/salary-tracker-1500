@@ -11,6 +11,29 @@ const SESSION_TTL_DAYS = 7;
 app.use(express.json());
 app.use(express.static(__dirname));
 
+let server;
+let initPromise = null;
+
+function ensureInitialized() {
+    if (!initPromise) {
+        initPromise = initDatabase().catch(err => {
+            initPromise = null;
+            throw err;
+        });
+    }
+    return initPromise;
+}
+
+app.use('/api', async (req, res, next) => {
+    try {
+        await ensureInitialized();
+        next();
+    } catch (error) {
+        console.error('Ошибка инициализации базы данных:', error);
+        res.status(500).json({ error: 'Ошибка подключения к базе данных' });
+    }
+});
+
 // ==========================================
 // Утилиты авторизации и сессий
 // ==========================================
@@ -372,19 +395,6 @@ app.delete('/api/transactions/:id', requireAuth, async (req, res) => {
     }
 });
 
-let server;
-let initPromise = null;
-
-function ensureInitialized() {
-    if (!initPromise) {
-        initPromise = initDatabase().catch(err => {
-            initPromise = null;
-            throw err;
-        });
-    }
-    return initPromise;
-}
-
 async function startServer() {
     try {
         await ensureInitialized();
@@ -416,4 +426,4 @@ if (require.main === module) {
     startServer();
 }
 
-module.exports = { app, ensureInitialized };
+module.exports = app;
